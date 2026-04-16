@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>PixelSwarm — Turn Phones Into Pixels</title>
+  <meta name="description" content="Control a grid of phones as a giant pixel display. Every phone shows one color, every frame." />
+  <meta property="og:title" content="PixelSwarm" />
+  <meta property="og:description" content="Turn phones into a pixel display" />
+
+  <!-- Fonts: Cabinet Grotesk (display) + Satoshi (body) from Fontshare -->
+  <link href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800,900&f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ===================================================
+       DESIGN TOKENS — Rave / Neon / Dark-first palette
+    =================================================== */
+    :root {
+      /* Surfaces — deep dark */
+      --bg:            #0a0a0f;
+      --surface:       #111118;
+      --surface-2:     #16161f;
+      --surface-3:     #1c1c28;
+      --border:        #2a2a3a;
+      --divider:       #222230;
+
+      /* Text */
+      --text:          #f0eeff;
+      --text-muted:    #8882b0;
+      --text-faint:    #44445a;
+
+      /* Accent — electric violet */
+      --accent:        #7c3aed;
+      --accent-glow:   #a855f7;
+      --accent-light:  #c4b5fd;
+      --accent-bg:     rgba(124,58,237,0.12);
+
+      /* Neon colors */
+      --neon-cyan:     #06b6d4;
+      --neon-pink:     #ec4899;
+      --neon-lime:     #84cc16;
+      --neon-orange:   #f97316;
+      --neon-yellow:   #eab308;
+
+      /* Success / Error */
+      --success:       #22c55e;
+      --error:         #ef4444;
+
+      /* Type */
+      --font-display:  'Cabinet Grotesk', 'Inter', sans-serif;
+      --font-body:     'Satoshi', 'Inter', sans-serif;
+
+      /* Radius */
+      --r-sm:  0.375rem;
+      --r-md:  0.625rem;
+      --r-lg:  1rem;
+      --r-xl:  1.5rem;
+      --r-full: 9999px;
+
+      /* Spacing */
+      --s1: 0.25rem;
+      --s2: 0.5rem;
+      --s3: 0.75rem;
+      --s4: 1rem;
+      --s5: 1.25rem;
+      --s6: 1.5rem;
+      --s8: 2rem;
+      --s10: 2.5rem;
+      --s12: 3rem;
+
+      /* Transitions */
+      --t-fast:   120ms cubic-bezier(0.16,1,0.3,1);
+      --t-smooth: 200ms cubic-bezier(0.16,1,0.3,1);
+      --t-slow:   350ms cubic-bezier(0.16,1,0.3,1);
+
+      /* Shadows */
+      --shadow-sm:    0 1px 3px rgba(0,0,0,0.4);
+      --shadow-md:    0 4px 16px rgba(0,0,0,0.5);
+      --shadow-glow:  0 0 20px rgba(124,58,237,0.3);
+    }
+
+    /* ===================================================
+       RESET + BASE
+    =================================================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html {
+      -webkit-text-size-adjust: none;
+      text-size-adjust: none;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+    body {
+      font-family: var(--font-body);
+      font-size: 1rem;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+    img, svg { display: block; max-width: 100%; }
+    button { cursor: pointer; background: none; border: none; font: inherit; color: inherit; }
+    input, select, textarea { font: inherit; color: inherit; }
+    a { color: inherit; text-decoration: none; }
+
+    /* ===================================================
+       UTILITY
+    =================================================== */
+    .hidden { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+
+    /* ===================================================
+       VIEWS — only one shown at a time
+    =================================================== */
+    .view { display: none; min-height: 100dvh; }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* ===================================================
+       LANDING VIEW
+    =================================================== */
+    #view-landing {
+      align-items: center;
+      justify-content: center;
+      padding: var(--s8) var(--s4);
+      background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(124,58,237,0.2) 0%, transparent 70%);
+    }
+    .landing-inner {
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+    }
+    .logo-lockup {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s3);
+      margin-bottom: var(--s6);
+    }
+    .logo-icon {
+      width: 52px; height: 52px;
+      flex-shrink: 0;
+    }
+    .logo-text {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 6vw, 2.75rem);
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--accent-light), var(--neon-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+    .landing-tagline {
+      color: var(--text-muted);
+      font-size: 1rem;
+      margin-bottom: var(--s8);
+      font-weight: 500;
+    }
+    .landing-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      padding: var(--s8) var(--s6);
+      margin-bottom: var(--s4);
+    }
+    .landing-card h2 {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      font-weight: 800;
+      margin-bottom: var(--s5);
+      color: var(--text);
+    }
+    .btn-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s2);
+      width: 100%;
+      padding: var(--s4) var(--s6);
+      border-radius: var(--r-md);
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), #5b21b6);
+      border: none;
+      cursor: pointer;
+      transition: opacity var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+      box-shadow: var(--shadow-glow);
+    }
+    .btn-primary:hover { opacity: 0.92; transform: translateY(-1px); box-shadow: 0 0 32px rgba(124,58,237,0.5); }
+    .btn-primary:active { transform: translateY(0); opacity: 1; }
+
+    .btn-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s2);
+      width: 100%;
+      padding: var(--s4) var(--s6);
+      border-radius: var(--r-md);
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent-light);
+      background: var(--accent-bg);
+      border: 1px solid rgba(124,58,237,0.3);
+      cursor: pointer;
+      transition: background var(--t-fast), border-color var(--t-fast);
+    }
+    .btn-secondary:hover { background: rgba(124,58,237,0.2); border-color: rgba(124,58,237,0.5); }
+
+    .join-row {
+      display: flex;
+      gap: var(--s2);
+      margin-top: var(--s3);
+    }
+    .input-field {
+      flex: 1;
+      padding: var(--s3) var(--s4);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      color: var(--text);
+      font-size: 1rem;
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transition: border-color var(--t-fast);
+    }
+    .input-field:focus { outline: none; border-color: var(--accent); }
+    .input-field::placeholder { color: var(--text-faint); letter-spacing: 0; text-transform: none; font-weight: 400; }
+    .join-row .btn-primary { width: auto; padding: var(--s3) var(--s5); flex-shrink: 0; }
+
+    .landing-divider {
+      display: flex;
+      align-items: center;
+      gap: var(--s3);
+      margin: var(--s5) 0;
+      color: var(--text-faint);
+      font-size: 0.8rem;
+    }
+    .landing-divider::before, .landing-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .feature-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--s2);
+      margin-top: var(--s6);
+    }
+    .pill {
+      padding: var(--s1) var(--s3);
+      border-radius: var(--r-full);
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    /* ===================================================
+       CONTROLLER VIEW
+    =================================================== */
+    #view-controller {
+      flex-direction: column;
+    }
+    .ctrl-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--s3) var(--s4);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .ctrl-header-left {
+      display: flex;
+      align-items: center;
+      gap: var(--s3);
+    }
+    .ctrl-logo {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--accent-light), var(--neon-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .room-badge {
+      display: flex;
+      align-items: center;
+      gap: var(--s1);
+      padding: var(--s1) var(--s3);
+      background: var(--accent-bg);
+      border: 1px solid rgba(124,58,237,0.3);
+      border-radius: var(--r-full);
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: var(--font-display);
+      letter-spacing: 0.1em;
+      color: var(--accent-light);
+    }
+    .dot-live {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .ctrl-header-right {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+    }
+    .icon-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px; height: 36px;
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      transition: background var(--t-fast), color var(--t-fast);
+    }
+    .icon-btn:hover { background: var(--surface-3); color: var(--text); }
+    .icon-btn.active { background: var(--accent-bg); border-color: rgba(124,58,237,0.4); color: var(--accent-light); }
+
+    /* Tab navigation */
+    .ctrl-tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .ctrl-tabs::-webkit-scrollbar { display: none; }
+    .ctrl-tab {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+      padding: var(--s3) var(--s5);
+      font-size: 0.85rem;
+      font-weight: 700;
+      font-family: var(--font-display);
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      transition: color var(--t-fast), border-color var(--t-fast);
+    }
+    .ctrl-tab.active { color: var(--accent-light); border-bottom-color: var(--accent); }
+    .ctrl-tab:hover:not(.active) { color: var(--text); }
+    .tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      background: var(--accent);
+      border-radius: var(--r-full);
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    /* Tab panels */
+    .ctrl-panel { display: none; flex: 1; overflow-y: auto; padding: var(--s4); }
+    .ctrl-panel.active { display: flex; flex-direction: column; gap: var(--s5); }
+
+    /* ===================================================
+       CONTROLLER: CANVAS PANEL
+    =================================================== */
+    .canvas-panel-layout {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s5);
+    }
+    @media (min-width: 768px) {
+      .canvas-panel-layout {
+        flex-direction: row;
+        align-items: flex-start;
+      }
+      .canvas-main { flex: 1; }
+      .canvas-sidebar { width: 260px; flex-shrink: 0; }
+    }
+
+    .section-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-faint);
+      margin-bottom: var(--s3);
+    }
+
+    /* Pixel grid */
+    .pixel-grid-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: var(--s4);
+    }
+    .pixel-grid {
+      display: grid;
+      gap: 4px;
+      margin: 0 auto;
+      max-width: 100%;
+    }
+    .pixel-cell {
+      aspect-ratio: 1;
+      border-radius: var(--r-sm);
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
+      position: relative;
+      min-width: 0;
+    }
+    @media (hover: hover) {
+      .pixel-cell:hover { transform: scale(1.05); border-color: rgba(255,255,255,0.3); }
+    }
+    .pixel-cell.selected { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+    .pixel-cell.has-phone::after {
+      content: '';
+      position: absolute;
+      bottom: 3px; right: 3px;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      border: 1px solid rgba(0,0,0,0.4);
+    }
+
+    /* Color Picker */
+    .color-tools {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: var(--s4);
+    }
+    .color-picker-row {
+      display: flex;
+      align-items: center;
+      gap: var(--s3);
+      margin-bottom: var(--s4);
+    }
+    .color-preview {
+      width: 44px; height: 44px;
+      border-radius: var(--r-md);
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: border-color var(--t-fast);
+      position: relative;
+      overflow: hidden;
+    }
+    .color-preview input[type="color"] {
+      position: absolute;
+      inset: 0;
+      width: 100%; height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      border: none;
+      padding: 0;
+    }
+    .color-hex-input {
+      flex: 1;
+      padding: var(--s2) var(--s3);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      font-size: 0.9rem;
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+      text-transform: uppercase;
+      transition: border-color var(--t-fast);
+    }
+    .color-hex-input:focus { outline: none; border-color: var(--accent); }
+
+    .palette-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s2);
+      margin-bottom: var(--s3);
+    }
+    .palette-swatch {
+      width: 28px; height: 28px;
+      border-radius: var(--r-sm);
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform var(--t-fast), border-color var(--t-fast);
+    }
+    .palette-swatch:hover { transform: scale(1.15); border-color: rgba(255,255,255,0.4); }
+    .palette-swatch.active { border-color: #fff; }
+
+    .action-row {
+      display: flex;
+      gap: var(--s2);
+      flex-wrap: wrap;
+    }
+    .btn-sm {
+      display: flex;
+      align-items: center;
+      gap: var(--s1);
+      padding: var(--s2) var(--s3);
+      border-radius: var(--r-sm);
+      font-size: 0.78rem;
+      font-weight: 700;
+      font-family: var(--font-display);
+      cursor: pointer;
+      transition: background var(--t-fast), border-color var(--t-fast);
+    }
+    .btn-sm-primary {
+      background: var(--accent);
+      color: #fff;
+      border: 1px solid transparent;
+    }
+    .btn-sm-primary:hover { background: #6d28d9; }
+    .btn-sm-ghost {
+      background: var(--surface-2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .btn-sm-ghost:hover { background: var(--surface-3); color: var(--text); }
+    .btn-sm-danger {
+      background: rgba(239,68,68,0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239,68,68,0.25);
+    }
+    .btn-sm-danger:hover { background: rgba(239,68,68,0.2); }
+
+    /* ===================================================
+       CONTROLLER: PLAYBACK PANEL
+    =================================================== */
+    .playback-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: var(--s4);
+    }
+    .transport-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s3);
+      margin-bottom: var(--s5);
+    }
+    .transport-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px; height: 48px;
+      border-radius: var(--r-full);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      transition: all var(--t-fast);
+    }
+    .transport-btn:hover { background: var(--surface-3); color: var(--text); transform: scale(1.05); }
+    .transport-btn.play-btn {
+      width: 60px; height: 60px;
+      background: linear-gradient(135deg, var(--accent), #5b21b6);
+      border: none;
+      color: #fff;
+      box-shadow: var(--shadow-glow);
+    }
+    .transport-btn.play-btn:hover { box-shadow: 0 0 32px rgba(124,58,237,0.6); transform: scale(1.08); }
+    .transport-btn.play-btn.playing { background: linear-gradient(135deg, var(--neon-pink), #be185d); }
+
+    .fps-row {
+      display: flex;
+      align-items: center;
+      gap: var(--s3);
+    }
+    .fps-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+    .fps-slider {
+      flex: 1;
+      height: 4px;
+      -webkit-appearance: none;
+      background: var(--border);
+      border-radius: var(--r-full);
+      outline: none;
+    }
+    .fps-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      transition: transform var(--t-fast);
+    }
+    .fps-slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
+    .fps-value {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-light);
+      min-width: 50px;
+      text-align: right;
+    }
+
+    /* Frame timeline */
+    .frame-timeline {
+      display: flex;
+      gap: var(--s2);
+      overflow-x: auto;
+      padding: var(--s2) 0 var(--s3);
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .frame-thumb {
+      flex-shrink: 0;
+      position: relative;
+      cursor: pointer;
+      border-radius: var(--r-sm);
+      border: 2px solid transparent;
+      overflow: hidden;
+      transition: border-color var(--t-fast), transform var(--t-fast);
+    }
+    .frame-thumb:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.3); }
+    .frame-thumb.active { border-color: var(--accent-light); box-shadow: 0 0 0 2px var(--accent); }
+    .frame-thumb-grid {
+      display: grid;
+      width: 64px;
+      height: 64px;
+      gap: 1px;
+      background: var(--surface-3);
+    }
+    .frame-thumb-cell {
+      border-radius: 2px;
+    }
+    .frame-thumb-label {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(0,0,0,0.6);
+      font-size: 0.65rem;
+      text-align: center;
+      padding: 1px;
+      color: #fff;
+      font-weight: 700;
+    }
+    .frame-thumb-delete {
+      display: none;
+      position: absolute;
+      top: 2px; right: 2px;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: var(--error);
+      color: #fff;
+      font-size: 12px;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+    .frame-thumb:hover .frame-thumb-delete { display: flex; }
+    .add-frame-btn {
+      flex-shrink: 0;
+      width: 64px; height: 64px;
+      border: 2px dashed var(--border);
+      border-radius: var(--r-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-faint);
+      font-size: 1.5rem;
+      cursor: pointer;
+      transition: border-color var(--t-fast), color var(--t-fast);
+      background: var(--surface);
+    }
+    .add-frame-btn:hover { border-color: var(--accent); color: var(--accent-light); }
+
+    /* ===================================================
+       CONTROLLER: GRID SETTINGS PANEL
+    =================================================== */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--s3);
+    }
+    .setting-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: var(--s4);
+    }
+    .setting-card label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: var(--s2);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+    }
+    .stepper-btn {
+      width: 32px; height: 32px;
+      border-radius: var(--r-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      line-height: 1;
+      color: var(--text-muted);
+      transition: all var(--t-fast);
+    }
+    .stepper-btn:hover { background: var(--accent-bg); color: var(--accent-light); border-color: rgba(124,58,237,0.3); }
+    .stepper-val {
+      flex: 1;
+      text-align: center;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.4rem;
+      color: var(--text);
+    }
+
+    /* ===================================================
+       CONTROLLER: DEVICES PANEL
+    =================================================== */
+    .invite-card {
+      background: linear-gradient(135deg, rgba(124,58,237,0.15), rgba(6,182,212,0.1));
+      border: 1px solid rgba(124,58,237,0.3);
+      border-radius: var(--r-lg);
+      padding: var(--s5);
+    }
+    .invite-card h3 {
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      font-weight: 800;
+      margin-bottom: var(--s2);
+      color: var(--accent-light);
+    }
+    .invite-url-row {
+      display: flex;
+      gap: var(--s2);
+      margin-top: var(--s3);
+    }
+    .invite-url {
+      flex: 1;
+      padding: var(--s2) var(--s3);
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(124,58,237,0.2);
+      border-radius: var(--r-sm);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      word-break: break-all;
+      font-family: 'Courier New', monospace;
+    }
+    .copy-btn {
+      padding: var(--s2) var(--s4);
+      background: var(--accent);
+      border-radius: var(--r-sm);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+      font-family: var(--font-display);
+      white-space: nowrap;
+      transition: background var(--t-fast);
+    }
+    .copy-btn:hover { background: #6d28d9; }
+    .copy-btn.copied { background: var(--success); }
+
+    .room-code-display {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s3);
+      margin: var(--s3) 0;
+    }
+    .room-code-big {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 8vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      color: var(--text);
+      background: linear-gradient(135deg, var(--accent-light), var(--neon-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .device-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s2);
+    }
+    .device-item {
+      display: flex;
+      align-items: center;
+      gap: var(--s3);
+      padding: var(--s3) var(--s4);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+    }
+    .device-color-dot {
+      width: 20px; height: 20px;
+      border-radius: var(--r-sm);
+      flex-shrink: 0;
+    }
+    .device-info { flex: 1; min-width: 0; }
+    .device-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .device-meta {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+    .device-assign-select {
+      padding: var(--s1) var(--s2);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      font-size: 0.75rem;
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .device-assign-select:focus { outline: none; border-color: var(--accent); }
+
+    .empty-devices {
+      padding: var(--s8);
+      text-align: center;
+      color: var(--text-faint);
+      font-size: 0.85rem;
+    }
+    .empty-devices svg {
+      margin: 0 auto var(--s3);
+      opacity: 0.4;
+    }
+
+    /* ===================================================
+       PIXEL VIEW — fullscreen color display
+    =================================================== */
+    #view-pixel {
+      background: #000;
+      align-items: stretch;
+    }
+    .pixel-screen {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.1s ease;
+      position: relative;
+    }
+    .pixel-screen.flash {
+      transition: none;
+    }
+    .pixel-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--t-slow);
+    }
+    .pixel-overlay.show { opacity: 1; pointer-events: all; }
+    .pixel-overlay-inner {
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(12px);
+      border-radius: var(--r-xl);
+      padding: var(--s6) var(--s8);
+      text-align: center;
+      max-width: 300px;
+    }
+    .pixel-index-badge {
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--accent-light);
+      margin-bottom: var(--s2);
+    }
+    .pixel-name-display {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: #fff;
+      margin-bottom: var(--s4);
+    }
+    .pixel-tap-hint {
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.5);
+    }
+
+    /* ===================================================
+       PIXEL: WAITING / JOIN
+    =================================================== */
+    #view-pixel-join {
+      background: var(--bg);
+      align-items: center;
+      justify-content: center;
+      padding: var(--s8) var(--s4);
+    }
+    .join-inner {
+      max-width: 340px;
+      width: 100%;
+      text-align: center;
+    }
+    .join-inner .logo-text {
+      font-size: 2rem;
+      margin-bottom: var(--s2);
+      display: block;
+    }
+    .join-inner p {
+      color: var(--text-muted);
+      margin-bottom: var(--s6);
+      font-size: 0.9rem;
+    }
+    .status-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s2);
+      padding: var(--s2) var(--s4);
+      border-radius: var(--r-full);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: var(--s4);
+    }
+    .status-dot .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .status-dot.connecting .dot { background: var(--neon-yellow); animation: pulse 1s infinite; }
+    .status-dot.connected .dot { background: var(--success); }
+    .status-dot.error .dot { background: var(--error); }
+
+    /* ===================================================
+       TOASTS
+    =================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: var(--s6);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: var(--s2);
+      align-items: center;
+      pointer-events: none;
+    }
+    .toast {
+      padding: var(--s3) var(--s5);
+      border-radius: var(--r-full);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #fff;
+      box-shadow: var(--shadow-md);
+      animation: toast-in 0.25s ease forwards;
+      pointer-events: none;
+    }
+    .toast.success { background: var(--success); }
+    .toast.error { background: var(--error); }
+    .toast.info { background: var(--accent); }
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ===================================================
+       MINI PREVIEW (floating)
+    =================================================== */
+    .mini-preview {
+      position: fixed;
+      bottom: var(--s4);
+      right: var(--s4);
+      z-index: 200;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: var(--s3);
+      box-shadow: var(--shadow-md);
+    }
+    .mini-preview-grid {
+      display: grid;
+      gap: 2px;
+    }
+    .mini-preview-cell {
+      width: 12px; height: 12px;
+      border-radius: 2px;
+    }
+
+    /* ===================================================
+       RESPONSIVE TWEAKS
+    =================================================== */
+    @media (max-width: 480px) {
+      .settings-grid { grid-template-columns: 1fr; }
+      .ctrl-header { padding: var(--s2) var(--s3); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ============================================================
+     TOAST CONTAINER
+============================================================ -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ============================================================
+     VIEW: LANDING
+============================================================ -->
+<div id="view-landing" class="view active">
+  <div class="landing-inner">
+    <div class="logo-lockup">
+      <!-- SVG Logo: pixel grid with a glowing center -->
+      <svg class="logo-icon" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="PixelSwarm logo">
+        <rect width="52" height="52" rx="12" fill="url(#grad-bg)"/>
+        <rect x="7" y="7" width="11" height="11" rx="2" fill="#c4b5fd" opacity="0.4"/>
+        <rect x="20.5" y="7" width="11" height="11" rx="2" fill="#a855f7" opacity="0.7"/>
+        <rect x="34" y="7" width="11" height="11" rx="2" fill="#c4b5fd" opacity="0.4"/>
+        <rect x="7" y="20.5" width="11" height="11" rx="2" fill="#06b6d4" opacity="0.7"/>
+        <rect x="20.5" y="20.5" width="11" height="11" rx="2" fill="#fff" opacity="1"/>
+        <rect x="34" y="20.5" width="11" height="11" rx="2" fill="#7c3aed" opacity="0.9"/>
+        <rect x="7" y="34" width="11" height="11" rx="2" fill="#c4b5fd" opacity="0.4"/>
+        <rect x="20.5" y="34" width="11" height="11" rx="2" fill="#7c3aed" opacity="0.7"/>
+        <rect x="34" y="34" width="11" height="11" rx="2" fill="#ec4899" opacity="0.8"/>
+        <defs>
+          <linearGradient id="grad-bg" x1="0" y1="0" x2="52" y2="52">
+            <stop offset="0%" stop-color="#1a0533"/>
+            <stop offset="100%" stop-color="#0a1520"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <span class="logo-text">PixelSwarm</span>
+    </div>
+
+    <p class="landing-tagline">Turn phones into a living pixel display</p>
+
+    <div class="landing-card">
+      <h2>Create a new show</h2>
+      <button class="btn-primary" id="btnCreateRoom" data-testid="button-create-room">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        Start as Controller
+      </button>
+    </div>
+
+    <div class="landing-card">
+      <h2>Join as a pixel phone</h2>
+      <div class="join-row">
+        <input
+          class="input-field"
+          type="text"
+          id="joinCodeInput"
+          placeholder="Room code…"
+          maxlength="8"
+          data-testid="input-room-code"
+        />
+        <button class="btn-primary" id="btnJoinRoom" data-testid="button-join-room">Join</button>
+      </div>
+    </div>
+
+    <div class="feature-pills">
+      <span class="pill">🎨 Live color sync</span>
+      <span class="pill">⚡ WebSocket real-time</span>
+      <span class="pill">📱 Mobile-first</span>
+      <span class="pill">🎬 Multi-frame animation</span>
+      <span class="pill">🔗 Shareable invite</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     VIEW: CONTROLLER
+============================================================ -->
+<div id="view-controller" class="view">
+
+  <!-- Header -->
+  <header class="ctrl-header">
+    <div class="ctrl-header-left">
+      <span class="ctrl-logo">PixelSwarm</span>
+      <div class="room-badge">
+        <span class="dot-live"></span>
+        <span id="headerRoomCode">----</span>
+      </div>
+    </div>
+    <div class="ctrl-header-right">
+      <span style="font-size:0.75rem;color:var(--text-muted);" id="connectedCount">0 phones</span>
+      <button class="icon-btn" id="btnFlashAll" title="Flash all white" data-testid="button-flash-all">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      </button>
+      <button class="icon-btn" id="btnLeave" title="Leave room" data-testid="button-leave">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <nav class="ctrl-tabs" role="tablist">
+    <button class="ctrl-tab active" data-tab="canvas" role="tab" data-testid="tab-canvas">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      Canvas
+    </button>
+    <button class="ctrl-tab" data-tab="animate" role="tab" data-testid="tab-animate">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Animate
+    </button>
+    <button class="ctrl-tab" data-tab="settings" role="tab" data-testid="tab-settings">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      Grid
+    </button>
+    <button class="ctrl-tab" data-tab="devices" role="tab" data-testid="tab-devices">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      Devices
+      <span class="tab-badge" id="devicesBadge">0</span>
+    </button>
+  </nav>
+
+  <!-- CANVAS PANEL -->
+  <div class="ctrl-panel active" id="panel-canvas">
+    <div class="canvas-panel-layout">
+      <div class="canvas-main">
+        <div class="section-label">Pixel Grid — click to paint</div>
+        <div class="pixel-grid-wrap">
+          <div class="pixel-grid" id="pixelGrid" data-testid="pixel-grid"></div>
+        </div>
+      </div>
+      <div class="canvas-sidebar">
+        <div class="section-label">Paint Tool</div>
+        <div class="color-tools">
+          <div class="color-picker-row">
+            <div class="color-preview" id="colorPreviewWrap">
+              <input type="color" id="colorPickerInput" value="#7c3aed" data-testid="input-color-picker" />
+            </div>
+            <input type="text" class="color-hex-input" id="colorHexInput" value="#7C3AED" maxlength="7" data-testid="input-color-hex" />
+          </div>
+
+          <div class="section-label" style="margin-top:0.5rem;">Quick Colors</div>
+          <div class="palette-row" id="quickPalette">
+            <!-- Generated by JS -->
+          </div>
+
+          <div class="action-row" style="margin-top:var(--s3);">
+            <button class="btn-sm btn-sm-primary" id="btnFillAll" data-testid="button-fill-all">Fill All</button>
+            <button class="btn-sm btn-sm-ghost" id="btnClearAll" data-testid="button-clear-all">Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANIMATE PANEL -->
+  <div class="ctrl-panel" id="panel-animate">
+    <div class="section-label">Playback</div>
+    <div class="playback-bar">
+      <div class="transport-controls">
+        <button class="transport-btn" id="btnPrevFrame" title="Previous frame" data-testid="button-prev-frame">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+        </button>
+        <button class="transport-btn play-btn" id="btnPlayStop" data-testid="button-play-stop">
+          <svg id="playIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <svg id="stopIcon" class="hidden" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        </button>
+        <button class="transport-btn" id="btnNextFrame" title="Next frame" data-testid="button-next-frame">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+        </button>
+      </div>
+      <div class="fps-row">
+        <span class="fps-label">Speed</span>
+        <input type="range" class="fps-slider" id="fpsSlider" min="1" max="20" step="1" value="1" data-testid="slider-fps" />
+        <span class="fps-value" id="fpsDisplay">1 fps</span>
+      </div>
+    </div>
+
+    <div class="section-label">Frames <span id="frameCount" style="color:var(--text-muted);font-size:0.75rem;"></span></div>
+    <div style="display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s2);">
+      <button class="btn-sm btn-sm-ghost" id="btnAddFrame" data-testid="button-add-frame">+ Blank</button>
+      <button class="btn-sm btn-sm-ghost" id="btnDupFrame" data-testid="button-dup-frame">+ Duplicate</button>
+    </div>
+    <div class="frame-timeline" id="frameTimeline" data-testid="frame-timeline"></div>
+  </div>
+
+  <!-- GRID SETTINGS PANEL -->
+  <div class="ctrl-panel" id="panel-settings">
+    <div class="section-label">Grid Size</div>
+    <div class="settings-grid">
+      <div class="setting-card">
+        <label>Columns</label>
+        <div class="stepper">
+          <button class="stepper-btn" id="btnColsMinus" data-testid="button-cols-minus">−</button>
+          <span class="stepper-val" id="colsVal">4</span>
+          <button class="stepper-btn" id="btnColsPlus" data-testid="button-cols-plus">+</button>
+        </div>
+      </div>
+      <div class="setting-card">
+        <label>Rows</label>
+        <div class="stepper">
+          <button class="stepper-btn" id="btnRowsMinus" data-testid="button-rows-minus">−</button>
+          <span class="stepper-val" id="rowsVal">4</span>
+          <button class="stepper-btn" id="btnRowsPlus" data-testid="button-rows-plus">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:var(--s4);">
+      <button class="btn-sm btn-sm-primary" id="btnApplyGrid" data-testid="button-apply-grid">Apply Grid Size</button>
+    </div>
+
+    <div class="section-label" style="margin-top:var(--s6);">Presets</div>
+    <div class="action-row" id="presetBtns">
+      <button class="btn-sm btn-sm-ghost" data-cols="2" data-rows="2">2×2</button>
+      <button class="btn-sm btn-sm-ghost" data-cols="3" data-rows="3">3×3</button>
+      <button class="btn-sm btn-sm-ghost" data-cols="4" data-rows="4">4×4</button>
+      <button class="btn-sm btn-sm-ghost" data-cols="5" data-rows="3">5×3</button>
+      <button class="btn-sm btn-sm-ghost" data-cols="6" data-rows="4">6×4</button>
+    </div>
+  </div>
+
+  <!-- DEVICES PANEL -->
+  <div class="ctrl-panel" id="panel-devices">
+    <div class="invite-card">
+      <h3>Invite phones to join</h3>
+      <p style="font-size:0.82rem;color:var(--text-muted);">Share this link or room code. Each phone becomes one pixel.</p>
+      <div class="room-code-display">
+        <span class="room-code-big" id="roomCodeBig">----</span>
+      </div>
+      <div class="invite-url-row">
+        <div class="invite-url" id="inviteUrl">—</div>
+        <button class="copy-btn" id="btnCopyLink" data-testid="button-copy-link">Copy</button>
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-top:var(--s2);">Connected Devices</div>
+    <div class="device-list" id="deviceList" data-testid="device-list">
+      <div class="empty-devices">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        <p>No phones connected yet.<br/>Share the invite link!</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ============================================================
+     VIEW: PIXEL JOIN / WAITING
+============================================================ -->
+<div id="view-pixel-join" class="view">
+  <div class="join-inner">
+    <svg class="logo-icon" style="margin:0 auto var(--s4);" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="52" height="52" rx="12" fill="url(#grad-bg2)"/>
+      <rect x="7" y="7" width="11" height="11" rx="2" fill="#c4b5fd" opacity="0.4"/>
+      <rect x="20.5" y="7" width="11" height="11" rx="2" fill="#a855f7" opacity="0.7"/>
+      <rect x="34" y="7" width="11" height="11" rx="2" fill="#c4b5fd" opacity="0.4"/>
+      <rect x="7" y="20.5" width="11" height="11" rx="2" fill="#06b6d4" opacity="0.7"/>
+      <rect x="20.5" y="20.5" width="11" height="11" rx="2" fill="#fff" opacity="1"/>
+      <rect x="34" y="20.5" width="11" height="11" rx="2" fill="#7c3aed" opacity="0.9"/>
+      <rect x="7" y="34" width="11" height="11" rx="2" fill="#c4b5fd" opacity="0.4"/>
+      <rect x="20.5" y="34" width="11" height="11" rx="2" fill="#7c3aed" opacity="0.7"/>
+      <rect x="34" y="34" width="11" height="11" rx="2" fill="#ec4899" opacity="0.8"/>
+      <defs>
+        <linearGradient id="grad-bg2" x1="0" y1="0" x2="52" y2="52">
+          <stop offset="0%" stop-color="#1a0533"/>
+          <stop offset="100%" stop-color="#0a1520"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <span class="logo-text" style="display:block;font-family:var(--font-display);font-size:2rem;font-weight:900;background:linear-gradient(135deg,var(--accent-light),var(--neon-cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:var(--s2);">PixelSwarm</span>
+    <p>You're joining as a pixel. Your screen will show one color in sync with the controller.</p>
+
+    <div class="status-dot connecting" id="pixelStatusDot" data-testid="status-pixel-connection">
+      <span class="dot"></span>
+      <span id="pixelStatusText">Connecting…</span>
+    </div>
+
+    <div id="pixelInfoCard" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);text-align:left;display:none;">
+      <div style="font-size:0.75rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:var(--s2);">Your pixel</div>
+      <div style="font-family:var(--font-display);font-size:1.5rem;font-weight:900;color:var(--accent-light);" id="pixelInfoIndex">—</div>
+      <div style="font-size:0.82rem;color:var(--text-muted);margin-top:var(--s2);">Tap the screen at any time to toggle info overlay.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     VIEW: PIXEL (fullscreen color)
+============================================================ -->
+<div id="view-pixel" class="view">
+  <div class="pixel-screen" id="pixelScreen" data-testid="pixel-screen">
+    <!-- Info overlay (tap to toggle) -->
+    <div class="pixel-overlay" id="pixelInfoOverlay">
+      <div class="pixel-overlay-inner">
+        <div class="pixel-index-badge" id="overlayPixelIndex">Pixel #0</div>
+        <div class="pixel-name-display" id="overlayPixelName">My Phone</div>
+        <div class="pixel-tap-hint">Tap to hide</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ============================================================
+     APP SCRIPT
+============================================================ -->
+<script>
+'use strict';
+
+// ---------------------------------------------------------------------------
+// Utilities
+// ---------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+// Auto-detect backend: sandbox proxy, same-origin (Railway/Render), or localhost
+(function() {
+  const ph = '__PORT_8000__';
+  if (!ph.startsWith('__')) {
+    // Perplexity Computer sandbox proxy
+    window._API = ph;
+  } else if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    // Deployed: server serves both API and static files from same origin
+    window._API = location.origin;
+  } else {
+    window._API = 'http://localhost:8000';
+  }
+})();
+const API = window._API;
+const WS_BASE = API.replace(/^https/, 'wss').replace(/^http/, 'ws');
+
+let ws = null;
+let state = {
+  roomId: null,
+  hostId: null,
+  mode: 'landing', // 'landing' | 'controller' | 'pixel'
+  // Controller state (mirrors server)
+  cols: 4, rows: 4,
+  frames: [Array(16).fill('#000000')],
+  currentFrame: 0,
+  fps: 1,
+  playing: false,
+  connectedPixels: [],
+  // Pixel state
+  pixelIndex: null,
+  pixelName: null,
+  myColor: '#000000',
+};
+
+// paint state
+let selectedColor = '#7c3aed';
+let isPainting = false;
+
+// ---------------------------------------------------------------------------
+// Views
+// ---------------------------------------------------------------------------
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const view = document.getElementById('view-' + name);
+  if (view) view.classList.add('active');
+  state.mode = name;
+}
+
+// ---------------------------------------------------------------------------
+// Toast
+// ---------------------------------------------------------------------------
+function toast(msg, type = 'info', duration = 2500) {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  $('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), duration);
+}
+
+// ---------------------------------------------------------------------------
+// Quick Palette
+// ---------------------------------------------------------------------------
+const QUICK_COLORS = [
+  '#000000', '#ffffff', '#ef4444', '#f97316', '#eab308',
+  '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899',
+  '#7c3aed', '#14b8a6', '#f59e0b', '#84cc16', '#1d4ed8',
+  '#be185d', '#164e63', '#1e1b4b',
+];
+
+function renderQuickPalette() {
+  const wrap = $('quickPalette');
+  wrap.innerHTML = '';
+  QUICK_COLORS.forEach(c => {
+    const sw = document.createElement('button');
+    sw.className = 'palette-swatch' + (c === selectedColor ? ' active' : '');
+    sw.style.background = c;
+    sw.title = c;
+    sw.addEventListener('click', () => setColor(c));
+    wrap.appendChild(sw);
+  });
+}
+
+function setColor(hex) {
+  selectedColor = hex;
+  $('colorPickerInput').value = hex;
+  $('colorPreviewWrap').style.background = hex;
+  $('colorHexInput').value = hex.toUpperCase();
+  renderQuickPalette();
+}
+
+// ---------------------------------------------------------------------------
+// Pixel Grid render
+// ---------------------------------------------------------------------------
+function renderGrid() {
+  const grid = $('pixelGrid');
+  const total = state.cols * state.rows;
+  const frame = state.frames[state.currentFrame] || [];
+  const connectedIndexes = new Set(state.connectedPixels.map(p => p.pixel_index).filter(x => x != null));
+
+  // Size each cell based on grid cols
+  const cellSize = Math.min(Math.floor((Math.min(window.innerWidth - 64, 480)) / state.cols), 72);
+
+  grid.style.gridTemplateColumns = `repeat(${state.cols}, ${cellSize}px)`;
+
+  // Rebuild only if count changed
+  if (grid.children.length !== total) {
+    grid.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'pixel-cell';
+      cell.dataset.index = i;
+      cell.style.width = cellSize + 'px';
+      cell.style.height = cellSize + 'px';
+
+      // Paint on mousedown drag
+      cell.addEventListener('mousedown', () => { isPainting = true; paintCell(i); });
+      cell.addEventListener('mouseover', () => { if (isPainting) paintCell(i); });
+      cell.addEventListener('touchstart', (e) => { e.preventDefault(); isPainting = true; paintCell(i); }, { passive: false });
+      cell.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const t = e.touches[0];
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        if (el && el.dataset.index != null) paintCell(Number(el.dataset.index));
+      }, { passive: false });
+
+      grid.appendChild(cell);
+    }
+  }
+
+  // Update colors and phone indicator
+  Array.from(grid.children).forEach((cell, i) => {
+    cell.style.background = frame[i] || '#000';
+    cell.style.width = cellSize + 'px';
+    cell.style.height = cellSize + 'px';
+    cell.classList.toggle('has-phone', connectedIndexes.has(i));
+  });
+}
+
+document.addEventListener('mouseup', () => { isPainting = false; });
+document.addEventListener('touchend', () => { isPainting = false; });
+
+function paintCell(idx) {
+  if (!state.frames[state.currentFrame]) return;
+  state.frames[state.currentFrame][idx] = selectedColor;
+  const cells = $('pixelGrid').children;
+  if (cells[idx]) cells[idx].style.background = selectedColor;
+  // Send to server (debounced bulk)
+  scheduleBulkPush();
+}
+
+let bulkPushTimer = null;
+function scheduleBulkPush() {
+  clearTimeout(bulkPushTimer);
+  bulkPushTimer = setTimeout(() => {
+    wsSend({ action: 'set_frame_colors', frame: state.currentFrame, colors: state.frames[state.currentFrame] });
+  }, 80);
+}
+
+// ---------------------------------------------------------------------------
+// Frame Timeline render
+// ---------------------------------------------------------------------------
+function renderTimeline() {
+  const tl = $('frameTimeline');
+  tl.innerHTML = '';
+
+  state.frames.forEach((frame, fi) => {
+    const thumb = document.createElement('div');
+    thumb.className = 'frame-thumb' + (fi === state.currentFrame ? ' active' : '');
+    thumb.dataset.testid = `frame-thumb-${fi}`;
+
+    // Mini grid
+    const miniGrid = document.createElement('div');
+    miniGrid.className = 'frame-thumb-grid';
+    miniGrid.style.gridTemplateColumns = `repeat(${state.cols}, 1fr)`;
+    frame.slice(0, state.cols * state.rows).forEach(color => {
+      const c = document.createElement('div');
+      c.className = 'frame-thumb-cell';
+      c.style.background = color;
+      miniGrid.appendChild(c);
+    });
+    thumb.appendChild(miniGrid);
+
+    // Label
+    const lbl = document.createElement('div');
+    lbl.className = 'frame-thumb-label';
+    lbl.textContent = fi + 1;
+    thumb.appendChild(lbl);
+
+    // Delete btn
+    if (state.frames.length > 1) {
+      const del = document.createElement('button');
+      del.className = 'frame-thumb-delete';
+      del.innerHTML = '×';
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        wsSend({ action: 'delete_frame', frame: fi });
+      });
+      thumb.appendChild(del);
+    }
+
+    thumb.addEventListener('click', () => {
+      wsSend({ action: 'goto_frame', frame: fi });
+    });
+    tl.appendChild(thumb);
+  });
+
+  // Add frame button
+  const addBtn = document.createElement('button');
+  addBtn.className = 'add-frame-btn';
+  addBtn.innerHTML = '+';
+  addBtn.title = 'Add blank frame';
+  addBtn.dataset.testid = 'button-timeline-add-frame';
+  addBtn.addEventListener('click', () => wsSend({ action: 'add_frame', duplicate: false, after: state.frames.length - 1 }));
+  tl.appendChild(addBtn);
+
+  $('frameCount').textContent = `(${state.frames.length} frames)`;
+}
+
+// ---------------------------------------------------------------------------
+// Device list render
+// ---------------------------------------------------------------------------
+function renderDeviceList() {
+  const list = $('deviceList');
+  const count = state.connectedPixels.length;
+  $('connectedCount').textContent = count + ' phone' + (count !== 1 ? 's' : '');
+  $('devicesBadge').textContent = count;
+
+  if (count === 0) {
+    list.innerHTML = `<div class="empty-devices">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      <p>No phones connected yet.<br/>Share the invite link!</p>
+    </div>`;
+    return;
+  }
+
+  const total = state.cols * state.rows;
+  list.innerHTML = '';
+  state.connectedPixels.forEach(p => {
+    const item = document.createElement('div');
+    item.className = 'device-item';
+    item.dataset.testid = `device-item-${p.client_id}`;
+
+    const currentColor = (p.pixel_index != null && state.frames[state.currentFrame])
+      ? state.frames[state.currentFrame][p.pixel_index] || '#333'
+      : '#333';
+
+    item.innerHTML = `
+      <div class="device-color-dot" style="background:${currentColor};"></div>
+      <div class="device-info">
+        <div class="device-name">${escHtml(p.name || p.client_id)}</div>
+        <div class="device-meta">Client ${p.client_id}</div>
+      </div>
+      <select class="device-assign-select" data-client="${p.client_id}" data-testid="select-assign-${p.client_id}">
+        <option value="">Unassigned</option>
+        ${Array.from({length: total}, (_, i) => `<option value="${i}" ${p.pixel_index === i ? 'selected' : ''}>Pixel ${i + 1}</option>`).join('')}
+      </select>
+    `;
+
+    item.querySelector('select').addEventListener('change', (e) => {
+      const val = e.target.value;
+      wsSend({ action: 'assign_pixel', client_id: p.client_id, pixel_index: val === '' ? null : Number(val) });
+    });
+
+    list.appendChild(item);
+  });
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ---------------------------------------------------------------------------
+// WebSocket helpers
+// ---------------------------------------------------------------------------
+function wsSend(data) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(data));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Controller WS
+// ---------------------------------------------------------------------------
+function connectController(roomId, hostId) {
+  const url = `${WS_BASE}/ws/host/${roomId}/${hostId}`;
+  ws = new WebSocket(url);
+
+  ws.onopen = () => {
+    toast('Connected to room', 'success');
+  };
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    handleControllerMessage(msg);
+  };
+
+  ws.onclose = () => {
+    toast('Disconnected from room', 'error', 4000);
+  };
+
+  ws.onerror = () => {
+    toast('Connection error', 'error');
+  };
+}
+
+function handleControllerMessage(msg) {
+  if (msg.type === 'state') {
+    state.cols = msg.cols;
+    state.rows = msg.rows;
+    state.frames = msg.frames;
+    state.currentFrame = msg.current_frame;
+    state.fps = msg.fps;
+    state.playing = msg.playing;
+    state.connectedPixels = msg.connected_pixels || [];
+    applyFullState();
+  } else if (msg.type === 'frame_change') {
+    state.currentFrame = msg.current_frame;
+    state.playing = msg.playing;
+    updatePlayBtn();
+    renderGrid();
+    renderTimeline();
+  } else if (msg.type === 'connections_update') {
+    state.connectedPixels = msg.connected_pixels || [];
+    renderDeviceList();
+    renderGrid(); // refresh phone indicators
+  }
+}
+
+function applyFullState() {
+  $('colsVal').textContent = state.cols;
+  $('rowsVal').textContent = state.rows;
+  $('fpsSlider').value = state.fps;
+  $('fpsDisplay').textContent = state.fps + ' fps';
+  updatePlayBtn();
+  renderGrid();
+  renderTimeline();
+  renderDeviceList();
+}
+
+function updatePlayBtn() {
+  const btn = $('btnPlayStop');
+  $('playIcon').classList.toggle('hidden', state.playing);
+  $('stopIcon').classList.toggle('hidden', !state.playing);
+  btn.classList.toggle('playing', state.playing);
+}
+
+// ---------------------------------------------------------------------------
+// Pixel WS
+// ---------------------------------------------------------------------------
+function connectPixel(roomId) {
+  const url = `${WS_BASE}/ws/pixel/${roomId}`;
+  ws = new WebSocket(url);
+
+  const statusDot = $('pixelStatusDot');
+  const statusText = $('pixelStatusText');
+
+  ws.onopen = () => {
+    statusDot.className = 'status-dot connecting';
+    statusText.textContent = 'Waiting for assignment…';
+  };
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    handlePixelMessage(msg);
+  };
+
+  ws.onclose = () => {
+    statusDot.className = 'status-dot error';
+    statusText.textContent = 'Disconnected';
+  };
+
+  ws.onerror = () => {
+    statusDot.className = 'status-dot error';
+    statusText.textContent = 'Connection failed';
+  };
+}
+
+function handlePixelMessage(msg) {
+  if (msg.type === 'welcome') {
+    state.pixelIndex = msg.pixel_index;
+    state.pixelName = msg.name;
+    $('pixelStatusDot').className = 'status-dot connected';
+    $('pixelStatusText').textContent = 'Connected — Pixel #' + (msg.pixel_index + 1);
+    $('pixelInfoCard').style.display = 'block';
+    $('pixelInfoIndex').textContent = 'Pixel #' + (msg.pixel_index + 1);
+    $('overlayPixelIndex').textContent = 'Pixel #' + (msg.pixel_index + 1);
+    $('overlayPixelName').textContent = msg.name;
+    // Transition to fullscreen pixel view
+    setTimeout(() => {
+      showView('pixel');
+    }, 800);
+  } else if (msg.type === 'color') {
+    state.myColor = msg.color;
+    setPixelColor(msg.color, false);
+  } else if (msg.type === 'flash') {
+    setPixelColor(msg.color, true);
+    setTimeout(() => setPixelColor(state.myColor, false), 400);
+  }
+}
+
+function setPixelColor(color, isFlash) {
+  const screen = $('pixelScreen');
+  if (isFlash) {
+    screen.classList.add('flash');
+    setTimeout(() => screen.classList.remove('flash'), 50);
+  }
+  screen.style.backgroundColor = color;
+}
+
+// ---------------------------------------------------------------------------
+// Landing UI
+// ---------------------------------------------------------------------------
+$('btnCreateRoom').addEventListener('click', async () => {
+  try {
+    const res = await fetch(`${API}/api/rooms`, { method: 'POST' });
+    const data = await res.json();
+    state.roomId = data.room_id;
+    state.hostId = data.host_id;
+    initController();
+  } catch (err) {
+    toast('Could not create room. Is the server running?', 'error', 4000);
+  }
+});
+
+$('btnJoinRoom').addEventListener('click', async () => {
+  const code = $('joinCodeInput').value.trim().toUpperCase();
+  if (!code) { toast('Enter a room code', 'error'); return; }
+  try {
+    const res = await fetch(`${API}/api/rooms/${code}`);
+    if (!res.ok) { toast('Room not found', 'error'); return; }
+    state.roomId = code;
+    initPixel();
+  } catch (err) {
+    toast('Could not connect. Check the code and try again.', 'error', 4000);
+  }
+});
+
+// Allow join on Enter key
+$('joinCodeInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('btnJoinRoom').click();
+});
+
+// Handle ?room=CODE in URL for direct join
+function checkUrlParams() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('room') || params.get('code');
+  if (code) {
+    $('joinCodeInput').value = code.toUpperCase();
+    // Auto-join after a brief moment
+    setTimeout(() => $('btnJoinRoom').click(), 300);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Controller init
+// ---------------------------------------------------------------------------
+function initController() {
+  $('headerRoomCode').textContent = state.roomId;
+  $('roomCodeBig').textContent = state.roomId;
+  const inviteLink = `${location.origin}${location.pathname}?room=${state.roomId}`;
+  $('inviteUrl').textContent = inviteLink;
+  showView('controller');
+  connectController(state.roomId, state.hostId);
+  renderQuickPalette();
+  setColor('#7c3aed');
+}
+
+// ---------------------------------------------------------------------------
+// Pixel init
+// ---------------------------------------------------------------------------
+function initPixel() {
+  showView('pixel-join');
+  connectPixel(state.roomId);
+}
+
+// ---------------------------------------------------------------------------
+// Tab switching
+// ---------------------------------------------------------------------------
+document.querySelectorAll('.ctrl-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.ctrl-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.ctrl-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    $('panel-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Color picker events
+// ---------------------------------------------------------------------------
+$('colorPickerInput').addEventListener('input', (e) => {
+  setColor(e.target.value);
+});
+$('colorHexInput').addEventListener('input', (e) => {
+  const val = e.target.value.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(val)) setColor(val);
+});
+$('colorHexInput').addEventListener('blur', (e) => {
+  let val = e.target.value.trim();
+  if (!val.startsWith('#')) val = '#' + val;
+  if (/^#[0-9a-fA-F]{6}$/.test(val)) setColor(val);
+  else e.target.value = selectedColor.toUpperCase();
+});
+
+// Fill / Clear
+$('btnFillAll').addEventListener('click', () => {
+  const total = state.cols * state.rows;
+  const colors = Array(total).fill(selectedColor);
+  state.frames[state.currentFrame] = colors;
+  renderGrid();
+  wsSend({ action: 'set_frame_colors', frame: state.currentFrame, colors });
+});
+$('btnClearAll').addEventListener('click', () => {
+  const total = state.cols * state.rows;
+  const colors = Array(total).fill('#000000');
+  state.frames[state.currentFrame] = colors;
+  renderGrid();
+  wsSend({ action: 'set_frame_colors', frame: state.currentFrame, colors });
+});
+
+// ---------------------------------------------------------------------------
+// Playback controls
+// ---------------------------------------------------------------------------
+$('btnPlayStop').addEventListener('click', () => {
+  wsSend({ action: state.playing ? 'stop' : 'play' });
+});
+$('btnPrevFrame').addEventListener('click', () => {
+  const prev = (state.currentFrame - 1 + state.frames.length) % state.frames.length;
+  wsSend({ action: 'goto_frame', frame: prev });
+});
+$('btnNextFrame').addEventListener('click', () => {
+  const next = (state.currentFrame + 1) % state.frames.length;
+  wsSend({ action: 'goto_frame', frame: next });
+});
+$('fpsSlider').addEventListener('input', (e) => {
+  const fps = Number(e.target.value);
+  $('fpsDisplay').textContent = fps + ' fps';
+  wsSend({ action: 'set_fps', fps });
+  state.fps = fps;
+});
+$('btnAddFrame').addEventListener('click', () => {
+  wsSend({ action: 'add_frame', duplicate: false, after: state.frames.length - 1 });
+});
+$('btnDupFrame').addEventListener('click', () => {
+  wsSend({ action: 'add_frame', duplicate: true, after: state.currentFrame });
+});
+
+// ---------------------------------------------------------------------------
+// Grid settings
+// ---------------------------------------------------------------------------
+let pendingCols = 4, pendingRows = 4;
+function updateSteppers() {
+  $('colsVal').textContent = pendingCols;
+  $('rowsVal').textContent = pendingRows;
+}
+
+// Sync pending from state when we load
+function syncPendingGrid() {
+  pendingCols = state.cols;
+  pendingRows = state.rows;
+  updateSteppers();
+}
+
+$('btnColsMinus').addEventListener('click', () => { pendingCols = Math.max(1, pendingCols - 1); updateSteppers(); });
+$('btnColsPlus').addEventListener('click', () => { pendingCols = Math.min(10, pendingCols + 1); updateSteppers(); });
+$('btnRowsMinus').addEventListener('click', () => { pendingRows = Math.max(1, pendingRows - 1); updateSteppers(); });
+$('btnRowsPlus').addEventListener('click', () => { pendingRows = Math.min(10, pendingRows + 1); updateSteppers(); });
+
+$('btnApplyGrid').addEventListener('click', () => {
+  wsSend({ action: 'set_grid', cols: pendingCols, rows: pendingRows });
+  toast(`Grid set to ${pendingCols}×${pendingRows}`, 'success');
+});
+
+document.querySelectorAll('#presetBtns button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    pendingCols = Number(btn.dataset.cols);
+    pendingRows = Number(btn.dataset.rows);
+    updateSteppers();
+    wsSend({ action: 'set_grid', cols: pendingCols, rows: pendingRows });
+    toast(`Grid set to ${pendingCols}×${pendingRows}`, 'success');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Flash all
+// ---------------------------------------------------------------------------
+$('btnFlashAll').addEventListener('click', () => {
+  wsSend({ action: 'flash_all', color: '#ffffff' });
+  toast('Flashed all phones!', 'info');
+});
+
+// ---------------------------------------------------------------------------
+// Copy invite link
+// ---------------------------------------------------------------------------
+$('btnCopyLink').addEventListener('click', () => {
+  const url = `${location.origin}${location.pathname}?room=${state.roomId}`;
+  navigator.clipboard.writeText(url).then(() => {
+    $('btnCopyLink').textContent = 'Copied!';
+    $('btnCopyLink').classList.add('copied');
+    setTimeout(() => {
+      $('btnCopyLink').textContent = 'Copy';
+      $('btnCopyLink').classList.remove('copied');
+    }, 2000);
+  }).catch(() => {
+    toast(url, 'info', 5000);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Leave room
+// ---------------------------------------------------------------------------
+$('btnLeave').addEventListener('click', () => {
+  if (ws) ws.close();
+  state.roomId = null;
+  state.hostId = null;
+  showView('landing');
+});
+
+// ---------------------------------------------------------------------------
+// Pixel view: tap to toggle info overlay
+// ---------------------------------------------------------------------------
+$('pixelScreen').addEventListener('click', () => {
+  $('pixelInfoOverlay').classList.toggle('show');
+});
+
+// ---------------------------------------------------------------------------
+// Sync steppers when state updates
+// ---------------------------------------------------------------------------
+const origApplyFullState = applyFullState;
+window.applyFullState = function() {
+  origApplyFullState();
+  syncPendingGrid();
+};
+
+// Override to add stepper sync
+function applyFullState() {
+  $('colsVal').textContent = state.cols;
+  $('rowsVal').textContent = state.rows;
+  pendingCols = state.cols;
+  pendingRows = state.rows;
+  $('fpsSlider').value = state.fps;
+  $('fpsDisplay').textContent = state.fps + ' fps';
+  updatePlayBtn();
+  renderGrid();
+  renderTimeline();
+  renderDeviceList();
+}
+
+// ---------------------------------------------------------------------------
+// Init
+// ---------------------------------------------------------------------------
+checkUrlParams();
+renderQuickPalette();
+</script>
+</body>
+</html>
